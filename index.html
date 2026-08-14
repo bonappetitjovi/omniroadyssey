@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniTribe — The Odyssey Protocol</title>
+<link rel="shortcut icon" type="image/png" href="/omni.png">
+<link rel="icon" type="image/png" href="/omni.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0D0E;
+    --bg-raised:#141715;
+    --bronze:#C08A4E;
+    --bronze-dim:#7A5A34;
+    --teal:#3FE3CE;
+    --teal-deep:#0F3B39;
+    --ink:#EAE4D6;
+    --ink-dim:#8B8A80;
+    --line:#2A2B26;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .noise{
+    position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:1;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  header{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:22px 5vw;border-bottom:1px solid var(--line);
+    position:relative;z-index:2;
+  }
+  .wordmark{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.3rem;
+    letter-spacing:.14em;color:var(--ink);
+  }
+  .wordmark span{color:var(--teal);}
+  .tagline{
+    font-family:'IBM Plex Mono',monospace;font-size:.68rem;
+    letter-spacing:.12em;color:var(--ink-dim);text-transform:uppercase;
+  }
+  main{max-width:1040px;margin:0 auto;padding:0 5vw 100px;position:relative;z-index:2;}
+
+  /* HERO */
+  .hero{padding:64px 0 40px;text-align:center;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.2em;
+    color:var(--bronze);text-transform:uppercase;margin-bottom:18px;
+  }
+  h1{
+    font-family:'Rajdhani',sans-serif;font-weight:700;
+    font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.05;letter-spacing:.01em;
+    margin-bottom:18px;
+  }
+  h1 em{color:var(--teal);font-style:normal;}
+  .sub{
+    max-width:520px;margin:0 auto 34px;color:var(--ink-dim);
+    font-size:1rem;line-height:1.6;
+  }
+  button.locate{
+    font-family:'IBM Plex Mono',monospace;letter-spacing:.08em;font-size:.85rem;
+    background:transparent;color:var(--teal);border:1px solid var(--teal);
+    padding:14px 30px;cursor:pointer;transition:.2s ease;text-transform:uppercase;
+  }
+  button.locate:hover{background:var(--teal);color:#04211E;}
+  button.locate:disabled{opacity:.5;cursor:progress;}
+  .status-line{
+    margin-top:16px;font-family:'IBM Plex Mono',monospace;font-size:.72rem;
+    color:var(--ink-dim);min-height:16px;letter-spacing:.03em;
+  }
+
+  /* BEZEL / MAP */
+  .bezel-wrap{
+    display:none;margin:20px auto 0;position:relative;
+    width:min(420px,86vw);aspect-ratio:1/1;
+  }
+  .bezel-wrap.active{display:block;animation:reveal .6s ease both;}
+  @keyframes reveal{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:scale(1);}}
+  .bezel-ring{
+    position:absolute;inset:0;border-radius:50%;
+    border:2px solid var(--bronze-dim);pointer-events:none;z-index:5;
+  }
+  .bezel-ring::before{
+    content:"";position:absolute;inset:14px;border-radius:50%;
+    border:1px dashed rgba(192,138,78,.4);
+  }
+  .tick{position:absolute;width:2px;height:10px;background:var(--bronze);left:50%;top:0;
+    transform-origin:1px 210px;}
+  #map{
+    position:absolute;inset:22px;border-radius:50%;overflow:hidden;
+    box-shadow:0 0 0 1px var(--line), inset 0 0 40px rgba(0,0,0,.7);
+    filter:saturate(.85);
+  }
+  .core-dot{
+    position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px;
+    border-radius:50%;background:var(--teal);z-index:10;pointer-events:none;
+    box-shadow:0 0 12px 4px rgba(63,227,206,.7);
+  }
+
+  /* WAYPOINTS */
+  .log{display:none;margin-top:56px;}
+  .log.active{display:block;animation:reveal .5s ease both;}
+  .log-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:22px;
+  }
+  .log-head h2{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.3rem;letter-spacing:.04em;
+  }
+  .log-head span{
+    font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--ink-dim);
+  }
+  .waypoints{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;}
+  .wp{
+    background:var(--bg-raised);border:1px solid var(--line);padding:18px 18px 16px;
+    position:relative;transition:.2s ease;
+  }
+  .wp:hover{border-color:var(--bronze-dim);}
+  .wp-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .wp-num{
+    font-family:'IBM Plex Mono',monospace;color:var(--teal);font-size:.8rem;
+    border:1px solid var(--teal-deep);padding:2px 7px;
+  }
+  .wp-dist{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--bronze);}
+  .wp-name{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:1.08rem;margin-bottom:4px;}
+  .wp-cat{
+    font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--ink-dim);
+    text-transform:uppercase;letter-spacing:.08em;
+  }
+
+  footer{
+    border-top:1px solid var(--line);padding:26px 5vw;
+    font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--ink-dim);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;position:relative;z-index:2;
+  }
+  .leaflet-tile{filter:grayscale(.3);}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<header>
+  <div class="wordmark">OMNI<span>TRIBE</span></div>
+  <div class="tagline">The Odyssey Protocol</div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Wrist-worn / Real-world quest engine</div>
+    <h1>Your map isn't<br><em>on</em> the device.<br>It's around you.</h1>
+    <p class="sub">OmniTribe reads your position and surfaces the nearest worthwhile detours — the odyssey your commute was always hiding. Tap in, and it plots the first leg.</p>
+    <button class="locate" id="locateBtn">Locate Me</button>
+    <div class="status-line" id="status"></div>
+  </section>
+
+  <div class="bezel-wrap" id="bezelWrap">
+    <div class="bezel-ring"></div>
+    <div id="map"></div>
+    <div class="core-dot"></div>
+  </div>
+
+  <section class="log" id="log">
+    <div class="log-head">
+      <h2>Nearby Waypoints</h2>
+      <span id="logMeta">— logged</span>
+    </div>
+    <div class="waypoints" id="waypoints"></div>
+  </section>
+</main>
+
+<footer>
+  <span>OMNITRIBE // ODYSSEY-CLASS FIRMWARE v0.4</span>
+  <span>Position data stays on your wrist. Nothing leaves the device.</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const btn = document.getElementById('locateBtn');
+const status = document.getElementById('status');
+const bezelWrap = document.getElementById('bezelWrap');
+const logSection = document.getElementById('log');
+const waypointsEl = document.getElementById('waypoints');
+const logMeta = document.getElementById('logMeta');
+
+const CATEGORY_MAP = [
+  { keys:['tourism','attraction'], label:'Attraction' },
+  { keys:['tourism','viewpoint'], label:'Viewpoint' },
+  { keys:['tourism','museum'], label:'Museum' },
+  { keys:['tourism','artwork'], label:'Artwork' },
+  { keys:['leisure','park'], label:'Park' },
+  { keys:['leisure','garden'], label:'Garden' },
+  { keys:['natural','peak'], label:'Peak' },
+  { keys:['natural','water'], label:'Waterside' },
+  { keys:['historic'], label:'Landmark' },
+  { keys:['amenity','place_of_worship'], label:'Temple' },
+  { keys:['amenity','cafe'], label:'Café' },
+  { keys:['amenity','marketplace'], label:'Market' },
+  { keys:['shop','mall'], label:'Market' },
+];
+
+function categorize(tags){
+  for(const c of CATEGORY_MAP){
+    if(c.keys.length===2 && tags[c.keys[0]]===c.keys[1]) return c.label;
+    if(c.keys.length===1 && tags[c.keys[0]]) return c.label;
+  }
+  return 'Waypoint';
+}
+
+function haversine(lat1,lon1,lat2,lon2){
+  const R=6371000;
+  const toRad=d=>d*Math.PI/180;
+  const dLat=toRad(lat2-lat1), dLon=toRad(lon2-lon1);
+  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R*2*Math.asin(Math.sqrt(a));
+}
+
+function fmtDist(m){
+  return m<1000 ? Math.round(m/10)*10+' m' : (m/1000).toFixed(1)+' km';
+}
+
+async function fetchPOIs(lat, lon){
+  const radius = 4000;
+  const query = `
+    [out:json][timeout:20];
+    (
+      node["tourism"~"attraction|viewpoint|museum|artwork"](around:${radius},${lat},${lon});
+      node["leisure"~"park|garden"](around:${radius},${lat},${lon});
+      node["natural"~"peak|water"](around:${radius},${lat},${lon});
+      node["historic"](around:${radius},${lat},${lon});
+      node["amenity"="place_of_worship"](around:${radius},${lat},${lon});
+      node["amenity"="marketplace"](around:${radius},${lat},${lon});
+    );
+    out body 60;
+  `;
+  const res = await fetch('https://overpass-api.de/api/interpreter', {
+    method:'POST',
+    body: query
+  });
+  if(!res.ok) throw new Error('overpass_failed');
+  const data = await res.json();
+  return data.elements.filter(e=>e.tags && e.tags.name);
+}
+
+function pickDiverse(elements, lat, lon, count){
+  const withDist = elements.map(e=>({
+    ...e,
+    dist: haversine(lat,lon,e.lat,e.lon),
+    cat: categorize(e.tags)
+  })).sort((a,b)=>a.dist-b.dist);
+
+  const seenCats = new Set();
+  const seenNames = new Set();
+  const picked = [];
+
+  for(const e of withDist){
+    if(seenNames.has(e.tags.name)) continue;
+    if(picked.length < count){
+      if(!seenCats.has(e.cat) || picked.length < 3){
+        picked.push(e);
+        seenCats.add(e.cat);
+        seenNames.add(e.tags.name);
+      }
+    }
+  }
+  // top up if diversity pass left us short
+  for(const e of withDist){
+    if(picked.length>=count) break;
+    if(!seenNames.has(e.tags.name)){
+      picked.push(e); seenNames.add(e.tags.name);
+    }
+  }
+  return picked.slice(0,count);
+}
+
+let map;
+function renderMap(lat, lon, waypoints){
+  bezelWrap.classList.add('active');
+  map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, scrollWheelZoom:false })
+    .setView([lat,lon], 14);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd', maxZoom: 19
+  }).addTo(map);
+
+  const userIcon = L.divIcon({
+    className:'', html:'<div style="width:14px;height:14px;border-radius:50%;background:#3FE3CE;box-shadow:0 0 10px 4px rgba(63,227,206,.7)"></div>',
+    iconSize:[14,14]
+  });
+  L.marker([lat,lon],{icon:userIcon}).addTo(map);
+
+  waypoints.forEach((w,i)=>{
+    const icon = L.divIcon({
+      className:'', 
+      html:`<div style="width:22px;height:22px;border-radius:50%;background:#141715;border:2px solid #C08A4E;color:#C08A4E;font-family:'IBM Plex Mono',monospace;font-size:11px;display:flex;align-items:center;justify-content:center;">${i+1}</div>`,
+      iconSize:[22,22]
+    });
+    L.marker([w.lat,w.lon],{icon}).addTo(map);
+  });
+}
+
+function renderList(waypoints){
+  waypointsEl.innerHTML = '';
+  waypoints.forEach((w,i)=>{
+    const div = document.createElement('div');
+    div.className = 'wp';
+    div.innerHTML = `
+      <div class="wp-top">
+        <span class="wp-num">${String(i+1).padStart(2,'0')}</span>
+        <span class="wp-dist">${fmtDist(w.dist)}</span>
+      </div>
+      <div class="wp-name">${w.tags.name}</div>
+      <div class="wp-cat">${w.cat}</div>
+    `;
+    waypointsEl.appendChild(div);
+  });
+  logSection.classList.add('active');
+}
+
+btn.addEventListener('click', () => {
+  if(!navigator.geolocation){
+    status.textContent = 'ERR: geolocation unsupported on this device.';
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = 'Acquiring signal…';
+
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude:lat, longitude:lon } = pos.coords;
+    status.textContent = `Position locked: ${lat.toFixed(4)}, ${lon.toFixed(4)} — scanning radius…`;
+    try {
+      const elements = await fetchPOIs(lat, lon);
+      if(elements.length === 0){
+        status.textContent = 'No charted waypoints within range. Try a denser area.';
+        btn.disabled = false;
+        return;
+      }
+      const count = Math.min(7, Math.max(4, Math.min(7, elements.length)));
+      const waypoints = pickDiverse(elements, lat, lon, count);
+      renderMap(lat, lon, waypoints);
+      renderList(waypoints);
+      logMeta.textContent = `— ${waypoints.length} logged within 4 km`;
+      status.textContent = 'Odyssey plotted.';
+    } catch(err){
+      status.textContent = 'ERR: could not reach the waypoint index. Try again.';
+    }
+    btn.disabled = false;
+  }, (err) => {
+    status.textContent = 'ERR: location permission denied. Enable it to plot your odyssey.';
+    btn.disabled = false;
+  }, { enableHighAccuracy:true, timeout:12000 });
+});
+</script>
+</body>
+</html>
